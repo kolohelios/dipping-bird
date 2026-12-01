@@ -85,8 +85,20 @@ test("main requires a PR, resolved conversations, and blocks force/deletion with
     merge: false,
     squash: false,
     deleteBranchOnMerge: true,
-    autoMerge: false,
+    autoMerge: true,
   });
+});
+
+test("Dependabot preserves ESLint's TypeScript runtime without freezing compiler updates", () => {
+  const config = parse(read(".github/dependabot.yml"));
+  const npm = config.updates.find(
+    (update) => update["package-ecosystem"] === "npm",
+  );
+  assert.deepEqual(npm.ignore, [
+    { "dependency-name": "typescript", versions: [">=6.1.0"] },
+  ]);
+  for (const update of config.updates)
+    assert.equal(update.schedule.interval, "weekly");
 });
 
 test("CI reports required checks for every PR/main push and never accepts skipped lanes", () => {

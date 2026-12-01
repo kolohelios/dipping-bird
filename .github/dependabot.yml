@@ -8,3 +8,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # ESLint still needs TypeScript's supported JavaScript API. The separate
+    # typescript-compiler alias remains eligible for compiler upgrades.
+    ignore:
+      - dependency-name: typescript
+        versions: [">=6.1.0"]
