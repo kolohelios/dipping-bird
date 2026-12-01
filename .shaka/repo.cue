@@ -7,7 +7,7 @@ package repopolicy
 		merge: false
 		squash: false
 		deleteBranchOnMerge: true
-		autoMerge: false
+		autoMerge: true
 	}
 	// PR-only merges are specified in .github/main-ruleset.json; Shaka's
 	// current branch-protection fixer cannot preserve that requirement.

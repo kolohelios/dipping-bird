@@ -185,6 +185,17 @@ for npm trusted-publisher setup, versioning policy, and recovery. Use
 `just bump minor`, `just bump major`, or `just bump 0.3.0` to prepare a version
 change for a normal PR; patch releases require no local bump command.
 
+## Dependency updates
+
+Dependabot checks npm and GitHub Actions weekly. The repository permits
+rebase-only auto-merge, but each PR must opt in with `gh pr merge NUMBER --auto
+--rebase`; enabling the repository setting does not opt in future PRs. Required
+checks and the up-to-date rule remain enforced.
+
+The `typescript` package is held below 6.1 for ESLint's parser API; the separate
+`typescript-compiler` alias remains eligible for TypeScript 7 compiler updates.
+Revisit the exclusion when typescript-eslint supports the newer runtime.
+
 ## Main branch protection
 
 `.shaka/repo.cue` declares the desired merge policy and requires `Gate` plus all
