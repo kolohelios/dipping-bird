@@ -1,15 +1,17 @@
 # Dipping Bird
 
 An opt-in Pi extension with two continuation modes: unbounded Nag reminders
-for any workspace, or bounded, evidence-driven supervision in **jj workspaces**.
+for any workspace, or bounded, evidence-driven supervision in **jj or Git workspaces**.
 Neither mode grants the agent permission to do new work.
 
 This is a community package, not an official Pi-maintained extension.
 
 ## Use
 
-Tested with Pi 1.5.2. Requires Node.js 22.19+; supervised Bird also requires `jj`
-on Pi's PATH.
+Tested with Pi 1.7.0. Requires Node.js 22.19+. Supervised Bird also requires
+`jj` or `git` on Pi's PATH,
+whichever owns the workspace. Git supervision requires an existing commit;
+linked worktrees and detached HEADs are supported.
 Install from npm:
 
 ```sh
@@ -47,7 +49,7 @@ process afterward. Old in-flight startups have no receipts to recover on reload.
 a successful final boundary, Nag projects its prompt if no higher-priority work
 is waiting. `/nag on` reuses the saved prompt. `set` alone never enables Nag.
 
-Nag has **no jj pin, time/turn cap, checkpoint, or evidence requirement** and can
+Nag has **no workspace pin, time/turn cap, checkpoint, or evidence requirement** and can
 incur ongoing model costs. The `nag` tool lets the agent stop before completion
 or asking for input, redirect the prompt, and re-arm when fresh input unblocks
 the task. `/nag off` doesn't abort current work or clear queues. Escape during a run disables
@@ -86,11 +88,18 @@ These limits apply to supervised Bird, not Nag.
 
 - At most **60 automatic continuations** or **two elapsed hours**, checked
   between runs. An in-flight tool is not forcibly preempted by these caps.
-- Pins the real working directory and eight-character jj change ID. Identity
-  checks use read-only `jj --ignore-working-copy log`, with a five-second timeout.
-  Bird never switches directories or changes VCS state.
+- Pins the real working directory. In jj, it also pins the eight-character change
+  ID. In Git, it pins the worktree, branch (or detached state), and full HEAD
+  commit. A Git commit, reset that moves HEAD, or branch switch—even to the same
+  commit—pauses Bird at the next identity check. Ordinary file edits don't change
+  the pin. To supervise from a new identity, explicitly start a new goal.
+- A `.jj` marker in the current directory or an ancestor takes precedence over
+  Git. If jj cannot verify that workspace, Bird refuses to start or resume rather
+  than falling back. Bare Git repositories and unborn branches are not supported.
+- Identity checks are read-only and time-bounded to five seconds. Bird never
+  switches directories or changes VCS state. Existing saved jj pins still work.
 - Escape/aborted runs pause active supervision. Use `/bird stop` to cancel a
-  start still waiting for jj; Pi's idle Escape handling does not cancel commands.
+  pending start; Pi's idle Escape handling does not cancel commands.
   Plain `stop` or `pause` input also pauses Bird.
 - Reload, resume, fork, and tree navigation restore saved state **paused**.
   Issued-start receipts reject exact canceled prompts when delayed preflight
@@ -127,7 +136,7 @@ responses. Use supervised Bird rather than Nag when continuation limits matter.
 ## Privacy
 
 Bird makes no direct network/model calls, reads no credentials, and starts no
-background services or timers. It stores its goal, workspace/change pin, limits,
+background services or recurring timers. It stores its goal, workspace pin, limits,
 checkpoint summaries/references, and issued/consumed startup prompts as custom
 entries in Pi's session history.
 Do not put secrets or raw sensitive output in goals or checkpoints. Control

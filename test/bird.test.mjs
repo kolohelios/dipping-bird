@@ -280,7 +280,9 @@ test("state inputs are bounded and normalized", () => {
   ])
     assert.equal(core.restore(raw), undefined);
   for (const goal of ["", "x".repeat(4001)])
-    assert.throws(() => core.start(goal, "/work", "abcdefgh", 0));
+    assert.throws(() =>
+      core.start(goal, { version: 1, cwd: "/work", change: "abcdefgh" }, 0),
+    );
   for (const [summary, refs] of [
     ["", []],
     ["ok", [""]],

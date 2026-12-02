@@ -21,11 +21,16 @@ import {
   SettingsManager,
 } from "@earendil-works/pi-coding-agent";
 import { STATE_KEY } from "../extensions/core.ts";
+import { gitFixture } from "./git-fixture.mjs";
 
 const packageRoot = fileURLToPath(new URL("../", import.meta.url));
 
-async function createFixture(extensionFactories, jjWorkspace = true) {
-  const cwd = await mkdtemp(join(tmpdir(), "bird-reload-"));
+async function createFixture(
+  extensionFactories,
+  jjWorkspace = true,
+  gitWorkspace,
+) {
+  const cwd = gitWorkspace ?? (await mkdtemp(join(tmpdir(), "bird-reload-")));
   if (jjWorkspace) execFileSync("jj", ["git", "init", cwd]);
   const agentDir = join(cwd, ".pi", "agent");
   const installed = join(cwd, "package");
@@ -83,6 +88,7 @@ async function createFixture(extensionFactories, jjWorkspace = true) {
 for (const mode of [
   "nag",
   "bird",
+  "bird on Git",
   "nag with inbox",
   "nag with late priority",
   "nag with custom follow-up",
@@ -94,6 +100,8 @@ for (const mode of [
     { timeout: 15000 },
     async (t) => {
       const requests = [];
+      const git = mode === "bird on Git" ? gitFixture(t) : undefined;
+      const bird = mode === "bird" || !!git;
       const late = mode === "nag with late priority";
       const switching = mode === "nag with mode switch";
       const noticeFailure = mode === "nag with failed notice";
@@ -130,12 +138,13 @@ for (const mode of [
           },
         ],
         mode === "bird" || switching,
+        git?.linked,
       );
       const { cwd, session, sessionManager, modelRuntime } = fixture;
       t.after(async () => {
         await session.abort();
         session.dispose();
-        await rm(cwd, { recursive: true });
+        if (!git) await rm(cwd, { recursive: true });
       });
       t.mock.method(modelRuntime, "checkAuth", async () => ({
         apiKey: "offline-fixture",
@@ -163,27 +172,25 @@ for (const mode of [
       t.mock.method(session.agent, "streamFunction", (model, context) => {
         requests.push(context.messages);
         const count = requests.length;
-        const start =
-          mode === "bird"
-            ? {
-                name: "bird",
-                arguments: { action: "start", goal: "Verify this fixture" },
-              }
-            : {
-                name: "nag",
-                arguments: { action: "on", prompt: "Finish this fixture" },
-              };
-        const finish =
-          mode === "bird"
-            ? {
-                name: "bird_checkpoint",
-                arguments: {
-                  status: "complete",
-                  summary: "Fixture complete",
-                  evidence: ["Offline boundary verified"],
-                },
-              }
-            : { name: "nag", arguments: { action: "off" } };
+        const start = bird
+          ? {
+              name: "bird",
+              arguments: { action: "start", goal: "Verify this fixture" },
+            }
+          : {
+              name: "nag",
+              arguments: { action: "on", prompt: "Finish this fixture" },
+            };
+        const finish = bird
+          ? {
+              name: "bird_checkpoint",
+              arguments: {
+                status: "complete",
+                summary: "Fixture complete",
+                evidence: ["Offline boundary verified"],
+              },
+            }
+          : { name: "nag", arguments: { action: "off" } };
         const call =
           count === 1
             ? start
@@ -281,12 +288,17 @@ for (const mode of [
       const saved = sessionManager
         .getBranch()
         .filter((entry) => entry.type === "custom");
-      if (mode === "bird")
-        assert.equal(
-          saved.findLast((entry) => entry.customType === STATE_KEY).data.mode,
-          "review",
-        );
-      else {
+      if (bird) {
+        const state = saved.findLast(
+          (entry) => entry.customType === STATE_KEY,
+        ).data;
+        assert.equal(state.mode, "review");
+        assert.equal(state.version, git ? 2 : 1);
+        if (git) {
+          assert.equal(state.gitDir, git.linkedDir);
+          assert.equal(state.head, git.first);
+        }
+      } else {
         const nag = saved.findLast(
           (entry) => entry.customType === "pi-nag-state",
         ).data;

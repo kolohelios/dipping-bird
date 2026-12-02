@@ -69,8 +69,12 @@ test("start validates every pin and time boundary", () => {
     ["/work", "abcdefgh", NaN],
     ["/work", "abcdefgh", Infinity],
   ])
-    assert.throws(() => core.start("goal", cwd, change, now));
-  const state = core.start(" x".repeat(2000).trim(), "/work", "abcdefgh", 0);
+    assert.throws(() => core.start("goal", { version: 1, cwd, change }, now));
+  const state = core.start(
+    " x".repeat(2000).trim(),
+    { version: 1, cwd: "/work", change: "abcdefgh" },
+    0,
+  );
   assert.equal(state.goal.length, 3999);
   assert.equal(state.startedAt, 0);
 });
@@ -111,7 +115,11 @@ test("invalid clocks cannot extend a supervision window", () => {
 
 test("advance allows the final legal boundary but not a new supervision window", () => {
   const state = {
-    ...core.start("goal", "/work", "abcdefgh", 100),
+    ...core.start(
+      "goal",
+      { version: 1, cwd: "/work", change: "abcdefgh" },
+      100,
+    ),
     continuations: 59,
   };
   const last = core.advance(

@@ -24,7 +24,7 @@ export function registerBirdControl(
     exposure: "model-only",
     executionMode: "sequential",
     description:
-      "Only on the user's request, start supervised Bird in the current turn, resume the saved goal within its original jj pin and budget, pause supervision without aborting work, or inspect status. Use bird_checkpoint for progress, blockers, and completion. Never replace a saved window, re-arm after an explicit stop without fresh user input, or switch to Nag to bypass a supervision stop. This grants no task or tool permissions.",
+      "Only on the user's request, start supervised Bird in the current turn, resume the saved goal within its original workspace pin and budget, pause supervision without aborting work, or inspect status. Use bird_checkpoint for progress, blockers, and completion. Never replace a saved window, re-arm after an explicit stop without fresh user input, or switch to Nag to bypass a supervision stop. This grants no task or tool permissions.",
     parameters: Type.Object(
       {
         action: Type.Union([

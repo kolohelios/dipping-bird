@@ -1,6 +1,6 @@
 {
   "name": "@kolohelios/dipping-bird",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Opt-in reminders and bounded, evidence-driven jj supervision for the Pi coding agent.",
   "type": "module",
   "license": "MIT OR Apache-2.0",
