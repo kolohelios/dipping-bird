@@ -12,7 +12,7 @@ acceptance evidence, or authorize operations. The user reviews completion.
 flowchart LR
     U[User: /bird] --> S[Pi lifecycle adapter]
     S --> C[Pure state transitions]
-    S --> J[Read-only jj identity]
+    S --> J[Read-only jj or Git identity]
     S --> H[Pi session entries]
     C --> S
     S --> P[Pi continuation boundary]
@@ -23,6 +23,8 @@ flowchart LR
 
 - `extensions/core.ts` owns immutable state transitions, input bounds, prompt
   text, budget checks, and parsing persisted state.
+- `extensions/identity.ts` selects the workspace owner, validates pins, and probes
+  jj or Git without modifying either workspace.
 - `extensions/index.ts` coordinates modes, `/bird`, `bird_checkpoint`, and Pi
   lifecycle handlers. Its revision counter discards stale identity results.
 - `extensions/bird-control.ts` exposes model-only supervision controls without
@@ -34,8 +36,12 @@ flowchart LR
 
 ## State and lifecycle
 
-The `dipping-bird-v1` custom entry contains the goal, canonical directory, jj
-change pin, original start time, continuation count, checkpoint, and mode.
+The `dipping-bird-v1` custom entry contains the goal, canonical directory,
+workspace pin, original start time, continuation count, checkpoint, and mode.
+Payload version 1 is the original jj change pin. Version 2 stores Git's
+per-worktree metadata directory, full HEAD object ID, and symbolic branch ref
+(or null for detached HEAD). The entry key stays unchanged so the newest active
+entry wins across both backends.
 Restoration reads only the active session branch and always yields paused state.
 Malformed latest state clears earlier state rather than falling back to an older
 armed window. Checkpoints are session data, not independent proof.
@@ -73,8 +79,11 @@ off after resource recovery or branch navigation, retaining its prompt/count.
 ## Operation
 
 See [the README](README.md#limits-and-safety) for limits and operator commands.
-Identity lookup fails closed on timeout, process failure, malformed output, or
-pin drift. Elapsed limits are checked between runs and again when queued initial
+A `.jj` marker in the canonical directory's ancestry selects the jj probe;
+errors do not fall back to Git. Otherwise Git must resolve a commit in a working
+tree. Git probes ignore inherited Git environment overrides, disable optional
+locks and remote transport, and share a five-second deadline. Identity lookup
+fails closed on timeout, process failure, malformed output, or pin drift. Elapsed limits are checked between runs and again when queued initial
 work arms, not by an interrupting timer. Bird cannot preempt an in-flight tool
 when its elapsed cap expires.
 

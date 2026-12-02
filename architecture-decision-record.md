@@ -20,12 +20,18 @@ express the complete policy. Live configuration therefore needs separate,
 authorized application and verification at the confirmed destination, preserving
 any stronger existing protection. Local configuration alone is not enforcement.
 
-## Keep the first release jj-only
+## Pin Git HEAD without changing jj behavior
 
-The installed extension pins a jj change as well as the canonical working
-directory. The extracted package preserves that contract rather than inventing
-a Git equivalent during release preparation. This excludes plain Git workspaces
-but keeps resume and drift behavior predictable.
+The first release supported jj only. Keep its canonical directory and stable
+change ID pin unchanged; prefer jj when `.jj` is present, even if identity
+verification fails. Ordinary Git users can supervise from a working tree with
+an existing commit. Pin its canonical directory, per-worktree Git directory,
+branch ref or detached state, and full HEAD commit. A commit or branch change
+pauses Bird instead of guessing a Git equivalent to a stable jj change ID.
+
+Use a new payload version for Git but the same session entry key, preserving
+paused restoration and preventing fallback to stale entries. Git probes are
+read-only and do not change the model's authority.
 
 ## Separate supervision from permission and certification
 

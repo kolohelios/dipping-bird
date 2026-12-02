@@ -1,7 +1,16 @@
-import { realpathSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after } from "node:test";
 import * as core from "../extensions/core.ts";
 import factory from "../extensions/index.ts";
 import { createEventBus } from "@earendil-works/pi-coding-agent";
+
+// Fake Pi responses need a jj marker even when CI checks out plain Git.
+const fixture = mkdtempSync(join(tmpdir(), "bird-jj-harness-"));
+const jjCwd = realpathSync(fixture);
+mkdirSync(join(jjCwd, ".jj"));
+after(() => rmSync(fixture, { recursive: true, force: true }));
 
 export function harness(branch = []) {
   const handlers = new Map();
@@ -20,7 +29,7 @@ export function harness(branch = []) {
     execFails: false,
   };
   const ctx = {
-    cwd: process.cwd(),
+    cwd: jjCwd,
     hasUI: true,
     ui: { setStatus() {}, notify: (...args) => notifications.push(args) },
     sessionManager: {
@@ -144,8 +153,7 @@ export function harness(branch = []) {
 export const createState = () =>
   core.start(
     "Complete acceptance with native evidence",
-    realpathSync(process.cwd()),
-    "ovqmlnlt",
+    { version: 1, cwd: jjCwd, change: "ovqmlnlt" },
     Date.now(),
   );
 

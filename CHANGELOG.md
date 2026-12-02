@@ -1,6 +1,10 @@
 # Changelog
 
-## [Unreleased]
+## [0.2.0]
+
+- Support bounded Bird supervision in Git worktrees, including linked worktrees
+  and detached HEADs. Pause on identity drift without changing VCS state.
+- Prefer jj in colocated workspaces and preserve saved jj windows and budgets.
 
 - Keep canceled or reload-paused startups rejected when delayed preflight
   finishes in a replacement extension runtime.

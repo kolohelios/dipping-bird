@@ -1,3 +1,5 @@
+import { pinsMatch, readPin, type Pin } from "./identity.ts";
+
 export class BirdError extends Error {
   override readonly name = "BirdError";
 }
@@ -24,44 +26,35 @@ export function readStartReceipt(raw: unknown): StartReceipt | undefined {
 
 export type Mode = "running" | "paused" | "blocked" | "review";
 export type Verdict = "continue" | "blocked" | "complete" | "pause";
-export type State = Readonly<{
-  version: 1;
-  mode: Mode;
-  goal: string;
-  cwd: string;
-  change: string;
-  startedAt: number;
-  continuations: number;
-  summary: string;
-  evidence: readonly string[];
-}>;
+export type State = Pin &
+  Readonly<{
+    mode: Mode;
+    goal: string;
+    startedAt: number;
+    continuations: number;
+    summary: string;
+    evidence: readonly string[];
+  }>;
 
 export const clean = (text: string): string =>
   text.replace(/\p{Cc}/gu, " ").trim();
 
-export function start(
-  goal: string,
-  cwd: string,
-  change: string,
-  now: number,
-): State {
+export function start(goal: string, identity: Pin, now: number): State {
   const normalized = clean(goal);
+  const pin = readPin(identity);
   if (
     !normalized ||
     normalized.length > 4000 ||
-    !cwd ||
+    !pin ||
     !Number.isFinite(now) ||
-    now < 0 ||
-    !/^[a-z]{8}$/.test(change)
+    now < 0
   ) {
-    throw new Error("A bounded goal and jj change identity are required.");
+    throw new Error("A bounded goal and workspace identity are required.");
   }
   return {
-    version: 1,
+    ...pin,
     mode: "running",
     goal: normalized,
-    cwd,
-    change,
     startedAt: now,
     continuations: 0,
     summary: "Started explicitly by the user.",
@@ -134,7 +127,7 @@ export function advance(
   if (!sameIdentity)
     return pause(
       state,
-      "Working directory or jj change differs from the start pin.",
+      "Working directory or VCS identity differs from the start pin.",
     );
   if (!hasBudget(state, now))
     return pause(
@@ -148,9 +141,9 @@ export function advance(
 
 export function restore(raw: unknown): State | undefined {
   if (typeof raw !== "object" || raw === null) return undefined;
+  const pin = readPin(raw);
   if (
-    !("version" in raw) ||
-    raw.version !== 1 ||
+    !pin ||
     !("mode" in raw) ||
     !["running", "paused", "blocked", "review"].some(
       (mode) => mode === raw.mode,
@@ -162,12 +155,6 @@ export function restore(raw: unknown): State | undefined {
     typeof raw.goal !== "string" ||
     !clean(raw.goal) ||
     raw.goal.length > 4000 ||
-    !("cwd" in raw) ||
-    typeof raw.cwd !== "string" ||
-    !raw.cwd ||
-    !("change" in raw) ||
-    typeof raw.change !== "string" ||
-    !/^[a-z]{8}$/.test(raw.change) ||
     !("startedAt" in raw) ||
     typeof raw.startedAt !== "number" ||
     !Number.isFinite(raw.startedAt) ||
@@ -194,11 +181,9 @@ export function restore(raw: unknown): State | undefined {
   )
     return undefined;
   return {
-    version: 1,
+    ...pin,
     mode: "paused",
     goal: clean(raw.goal),
-    cwd: raw.cwd,
-    change: raw.change,
     startedAt: raw.startedAt,
     continuations: raw.continuations,
     summary:
@@ -207,13 +192,8 @@ export function restore(raw: unknown): State | undefined {
   };
 }
 
-export function resume(
-  state: State,
-  cwd: string,
-  change: string,
-  now: number,
-): State {
-  if (state.cwd !== cwd || state.change !== change)
+export function resume(state: State, pin: Pin, now: number): State {
+  if (!pinsMatch(state, pin))
     throw new BirdError("Bird pin differs; resuming is refused.");
   if (!hasBudget(state, now))
     throw new BirdError(
@@ -236,13 +216,13 @@ export function formatSupervisionStatus(
     0,
     Math.ceil((MAX_ELAPSED_MS - (now - state.startedAt)) / 60000),
   );
-  return `Bird: ${state.mode === "review" ? "completion reported — inspect evidence; not independently certified" : state.mode}\nJJ change: ${state.change}; continuations ${state.continuations}/${MAX_CONTINUATIONS}; ${remaining} minutes left, checked between runs.\nGoal: ${state.goal}\nCheckpoint: ${state.summary}\nEvidence: ${state.evidence.join("; ") || "none"}`;
+  return `Bird: ${state.mode === "review" ? "completion reported — inspect evidence; not independently certified" : state.mode}\n${state.version === 1 ? `JJ change: ${state.change}` : `Git HEAD: ${state.head.slice(0, 12)} (${state.ref === null ? "detached" : state.ref.slice("refs/heads/".length)})`}; continuations ${state.continuations}/${MAX_CONTINUATIONS}; ${remaining} minutes left, checked between runs.\nGoal: ${state.goal}\nCheckpoint: ${state.summary}\nEvidence: ${state.evidence.join("; ") || "none"}`;
 }
 
 export function prompt(state: State): string {
   return `[BIRD: acceptance-driven continuation, ${state.continuations}/${MAX_CONTINUATIONS} automatic continuations]
 Goal: ${state.goal}
-Stay in the pinned working directory and jj change ${state.change}. Do not use Git, create a change/commit/workspace/PR, spawn helper agents, or change the task's constraints.
+Stay in the pinned working directory and ${state.version === 1 ? `jj change ${state.change}` : `Git worktree at HEAD ${state.head}`}. Do not use Git, create a change/commit/workspace/PR, spawn helper agents, or change the task's constraints. Bird's read-only identity probes do not grant the model VCS authority.
 Work through authorized investigation, implementation, tests, and validation without asking the user to say 'keep going'. Use the existing acceptance criteria/specs, not a new planning document. A passing offline suite or partial fixture is not delivery.
 Before ending, call bird_checkpoint: pause when the user cancels or asks to pause; continue for actionable authorized work; blocked only for a genuine external prerequisite/permission/decision, giving one consolidated actionable request; complete only when EVERY applicable acceptance criterion has evidence, including required native end-to-end and owner/vendor acceptance. Completion is a report for review, not certification by Bird.
 Never invent approvals, renew/reset/borrow live allocations, replay uncertain operations, refresh/login/read caches as agent, expand privileges, delete unexpected resources, weaken checks, or expose sensitive data. A continuation prompt authorizes no new I/O or file modification. Follow existing write-approval and task-specific boundaries. When authority is exhausted, report blocked once rather than repeat prompts or run another diagnostic.

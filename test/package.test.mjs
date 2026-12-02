@@ -63,6 +63,7 @@ test("the release tarball installs offline and loads through Pi's real package l
       "architecture.md",
       "extensions/bird-control.ts",
       "extensions/core.ts",
+      "extensions/identity.ts",
       "extensions/index.ts",
       "extensions/nag-marker.ts",
       "extensions/nag-state.ts",

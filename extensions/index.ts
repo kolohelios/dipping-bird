@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { realpathSync } from "node:fs";
+import { pinsMatch, readIdentity } from "./identity.ts";
 import { Type } from "typebox";
 import type {
   ExtensionAPI,
@@ -70,38 +70,13 @@ export default function dippingBird(pi: ExtensionAPI): void {
     pi.appendEntry(START_KEY, { prompt: text, consumed: true });
     return true;
   };
-  const identity = async (
-    ctx: ExtensionContext,
-  ): Promise<{ cwd: string; change: string }> => {
-    const cwd = realpathSync(ctx.cwd);
-    const result = await pi.exec(
-      "jj",
-      [
-        "--ignore-working-copy",
-        "log",
-        "-r",
-        "@",
-        "--no-graph",
-        "-T",
-        "change_id.short(8)",
-      ],
-      { cwd, timeout: 5000 },
-    );
-    const change = result.stdout.trim();
-    if (result.code !== 0 || result.killed || !/^[a-z]{8}$/.test(change)) {
-      throw new Error(
-        "Cannot verify the selected jj change; Bird remains paused.",
-      );
-    }
-    return { cwd, change };
-  };
+  const identity = (ctx: ExtensionContext) => readIdentity(pi, ctx.cwd);
   const sameIdentity = async (
     ctx: ExtensionContext,
     pin: State,
   ): Promise<boolean> => {
     try {
-      const current = await identity(ctx);
-      return current.cwd === pin.cwd && current.change === pin.change;
+      return pinsMatch(await identity(ctx), pin);
     } catch {
       return false;
     }
@@ -176,8 +151,8 @@ export default function dippingBird(pi: ExtensionAPI): void {
         if (revision !== ticket || signal?.aborted || stoppedByUser)
           throw new BirdError("Bird start or resume was interrupted.");
         const next = previous
-          ? resume(previous, pin.cwd, pin.change, Date.now())
-          : start(goal ?? DEFAULT_GOAL, pin.cwd, pin.change, Date.now());
+          ? resume(previous, pin, Date.now())
+          : start(goal ?? DEFAULT_GOAL, pin, Date.now());
         try {
           save(ctx, next);
         } catch {
@@ -258,7 +233,7 @@ export default function dippingBird(pi: ExtensionAPI): void {
             ctx.ui.notify("Bird is already running.", "info");
             return;
           }
-          if (pin.cwd !== state.cwd || pin.change !== state.change)
+          if (!pinsMatch(pin, state))
             throw new Error("Pin differs; resuming is refused.");
           if (!hasBudget(state, Date.now())) {
             ctx.ui.notify(
@@ -276,7 +251,7 @@ export default function dippingBird(pi: ExtensionAPI): void {
                 summary:
                   "Resumed explicitly with remaining limits; no permissions renewed.",
               }
-            : start(goal || DEFAULT_GOAL, pin.cwd, pin.change, Date.now());
+            : start(goal || DEFAULT_GOAL, pin, Date.now());
         const initialPrompt = `[BIRD START ${randomUUID()}]\n${prompt(next)}`;
         save(ctx, pause(next, "Awaiting initial run; Bird remains paused."));
         pi.appendEntry(START_KEY, { prompt: initialPrompt, consumed: false });
@@ -418,12 +393,12 @@ export default function dippingBird(pi: ExtensionAPI): void {
     const matches = await sameIdentity(ctx, pin);
     if (revision !== ticket) return;
     if (!matches) {
-      save(ctx, pause(pin, "Working directory or jj change drifted."));
+      save(ctx, pause(pin, "Working directory or VCS identity drifted."));
       return {
         message: {
           customType: "bird-paused",
           content:
-            "Bird paused on workspace/change drift. Do not continue automatically outside the selected scope.",
+            "Bird paused on workspace identity drift. Do not continue automatically outside the selected scope.",
           display: true,
         },
       };

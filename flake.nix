@@ -29,6 +29,7 @@
                 shaka.packages.${system}.default
                 pkgs.just
                 pkgs.jujutsu
+                pkgs.git
                 pkgs.cue
                 pkgs.actionlint
                 pkgs.shellcheck
