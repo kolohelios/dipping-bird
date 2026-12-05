@@ -45,7 +45,7 @@
     "@types/node": "26.6.11",
     "c8": "12.0.0",
     "eslint": "10.16.0",
-    "globals": "17.14.0",
+    "globals": "17.15.0",
     "prettier": "3.10.1",
     "typebox": "1.4.7",
     "typescript": "6.0.3",
